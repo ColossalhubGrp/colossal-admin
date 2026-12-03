@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Megaphone,
   Loader2,
@@ -32,6 +33,7 @@ const PLATFORMS = [
 ] as const;
 
 export default function MarketingSettingsPage() {
+  const router = useRouter();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [s, setS] = useState<MarketingSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -84,6 +86,9 @@ export default function MarketingSettingsPage() {
       );
       setS(res);
       toast.success("Settings saved.");
+      // Return to the marketing dashboard so saving clearly "finishes"
+      // rather than leaving the person stranded on the settings page.
+      router.push("/marketing");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save.");
     } finally {
