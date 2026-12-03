@@ -42,13 +42,21 @@ const PUBLIC_PATHS = [
   // allow_guest=True method, so both must bypass the login gate.
   "/verify-receipt",
   "/api/verify-receipt",
-  // Public marketing + training blog. The /blog pages are server-rendered
-  // for anonymous visitors (SEO), reading only Published + Public posts
-  // straight from the canonical backend, so they must bypass the login gate.
-  "/blog",
   // Uptime probe — must answer without a session.
   "/api/health",
 ];
+
+// This admin console only exposes two surfaces. Even though the project was
+// forked from the full app (so the other module routes still exist in the
+// source), signed-in staff may only reach these; anything else is walled off
+// to /marketing. Keeps the console honestly "blog + marketing only".
+const ADMIN_SECTIONS = ["/newsroom", "/marketing"];
+
+function isAllowedAdminPath(pathname: string): boolean {
+  if (pathname === "/") return true; // root redirects to /marketing
+  if (pathname.startsWith("/api/")) return true; // BFF proxy, auth, etc.
+  return ADMIN_SECTIONS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
 
 // Idle timeout: no authenticated request for this long → signed out.
 // Sliding window — any page view, server action or BFF call refreshes
@@ -97,6 +105,15 @@ export function middleware(req: NextRequest) {
     if (pathname !== "/" && pathname !== "/dashboard") {
       url.searchParams.set("redirect", pathname);
     }
+    return NextResponse.redirect(url);
+  }
+
+  // Signed in — but this console only serves Blog + Marketing. Any other
+  // (forked-but-unused) route is sent to /marketing rather than rendering.
+  if (!isAllowedAdminPath(pathname)) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/marketing";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
